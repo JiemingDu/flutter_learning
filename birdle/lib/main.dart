@@ -54,19 +54,20 @@ class Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.bounceIn,
       height: 60,
       width: 60,
       // to add a border to the container, we use the decoration property
       decoration: BoxDecoration(
-        border: Border.all(
-          color: switch (hitType) {
-            HitType.hit => Colors.green,
-            HitType.miss => Colors.grey,
-            HitType.partial => Colors.yellow,
-            _ => Colors.white,
-          },
-        ),
+        border: Border.all(color: Colors.grey.shade300),
+        color: switch (hitType) {
+          HitType.hit => Colors.green,
+          HitType.miss => Colors.grey,
+          HitType.partial => Colors.yellow,
+          _ => Colors.white,
+        },
       ),
       child: Center(
         child: Text(
@@ -80,9 +81,14 @@ class Tile extends StatelessWidget {
   }
 }
 
-class GamePage extends StatelessWidget {
+class GamePage extends StatefulWidget {
   GamePage({super.key});
 
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> {
   // This manages game logic, and is out of scope for this lesson.
   final Game _game = Game();
 
@@ -91,18 +97,90 @@ class GamePage extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: Column(
-        spacing: 5.0,
         children: [
           for (final guess in _game.guesses)
-            Row(
-              spacing: 5.0,
-              children: [
-                for (final letter in guess)
-                  Tile(letter.char, letter.type),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(bottom: 5.0),
+              child: Row(
+                children: [
+                  for (final letter in guess)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 5.0),
+                      child: Tile(letter.char, letter.type),
+                    ),
+                ],
+              ),
             ),
+          GuessInput(
+            onSubmitGuess: (String guess) {
+              setState(() {
+                _game.guess(guess);
+              });
+            },
+          ),
         ],
       ),
+    );
+  }
+}
+
+class GuessInput extends StatelessWidget {
+  GuessInput({super.key, required this.onSubmitGuess});
+
+  final Function(String) onSubmitGuess;
+
+  // a controller is an object that sits outside the widget and gives us programmatic access to the widget's internal state.
+  // Its like a TV remote. the TV (texfield) manages its own state but the remote (controller) can read and change that state externally
+
+  final TextEditingController _textEditingController =
+      TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        // expanded tells that child to fill all available space along the main axis (horiz for row, vert for column).
+        // that hasnt been taken by other children. This makes the text field expand to fill the row
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: TextField(
+              maxLength: 5,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(35)),
+                ),
+              ),
+              controller:
+                  _textEditingController, // used to clear, read, and modify the text field.
+              autofocus: true, // only handles the very first focus
+              focusNode: _focusNode,
+              onSubmitted: (input) {
+                // Submit the guess when the user presses Enter.
+                final submitted = _textEditingController.text.trim();
+                if (submitted.isNotEmpty) {
+                  onSubmitGuess(submitted);
+                }
+                _textEditingController.clear();
+                _focusNode
+                    .requestFocus(); // after onSubmitted fires, flutter removes focus from the textfield.
+                // FocusNode is an object that represents who currently has keyboard focus. You create one and attach it
+                // to textfield. focusNode.requestFocus() tells flutter to give keyboard focus to the textfield,
+                // which we call after clearing the controller
+              },
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: () {
+            onSubmitGuess(_textEditingController.text.trim());
+            _textEditingController.clear();
+            _focusNode.requestFocus();
+          },
+          icon: const Icon(Icons.arrow_circle_up),
+        ),
+      ],
     );
   }
 }
